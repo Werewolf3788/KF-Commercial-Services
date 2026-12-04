@@ -146,7 +146,7 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
     catch (err) { $('msg').textContent = failMsg + ' Storage in this browser is full or blocked.'; return false; }
     entries = next; render(); return true;
   }
-  function num(v) { return v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(+v); }
+  function num(v) { return typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v); }
   function valid(e) {
     return e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && num(e.odometer) && +e.odometer >= 0 &&
       num(e.gallons) && +e.gallons > 0 && num(e.price) && +e.price >= 0;
@@ -234,7 +234,7 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
       var incoming = list.filter(valid).map(clean), added = [];
       var ok = commit(function (cur) {
         var have = {}; cur.forEach(function (e) { have[e.id] = 1; });
-        added = incoming.filter(function (e) { return !have[e.id]; });
+        added = incoming.filter(function (e) { return !have[e.id] && (have[e.id] = 1); });
         return cur.concat(added);
       }, 'Could not load the file.');
       if (ok) $('msg').textContent = 'Loaded ' + added.length + ' fill-up' + (added.length === 1 ? '' : 's') + ' (' + (incoming.length - added.length) + ' already here).';
