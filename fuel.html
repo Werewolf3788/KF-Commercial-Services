@@ -138,10 +138,18 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
     try { var d = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(d) ? d.filter(valid) : []; }
     catch (e) { return []; }
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(entries)); }
+  // Re-read storage before each change so a second open tab can't overwrite newer entries.
+  // Only update the screen once the write has succeeded.
+  function commit(change, failMsg) {
+    var next = change(load());
+    try { localStorage.setItem(KEY, JSON.stringify(next)); }
+    catch (err) { $('msg').textContent = failMsg + ' Storage in this browser is full or blocked.'; return false; }
+    entries = next; render(); return true;
+  }
+  function num(v) { return v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(+v); }
   function valid(e) {
-    return e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && isFinite(e.odometer) && e.odometer >= 0 &&
-      isFinite(e.gallons) && e.gallons > 0 && isFinite(e.price) && e.price >= 0;
+    return e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && num(e.odometer) && +e.odometer >= 0 &&
+      num(e.gallons) && +e.gallons > 0 && num(e.price) && +e.price >= 0;
   }
   function clean(e) {
     return { id: String(e.id || Date.now() + Math.random()), date: e.date, odometer: +e.odometer,
@@ -161,12 +169,12 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
 
   function render() {
     var list = compute();
-    var tracked = list.filter(function (e) { return e.mpg; });
+    var tracked = list.filter(function (e) { return e.miles != null; });
     var miles = tracked.reduce(function (s, e) { return s + e.miles; }, 0);
     var gal = tracked.reduce(function (s, e) { return s + e.gallons; }, 0);
     var costTracked = tracked.reduce(function (s, e) { return s + e.cost; }, 0);
     var spent = list.reduce(function (s, e) { return s + e.cost; }, 0);
-    $('sMpg').textContent = gal ? (miles / gal).toFixed(1) : '–';
+    $('sMpg').textContent = miles ? (miles / gal).toFixed(1) : '–';
     $('sCpm').textContent = miles ? '$' + (costTracked / miles).toFixed(3) : '–';
     $('sSpend').textContent = list.length ? money(spent) : '–';
     $('sMiles').textContent = miles ? Math.round(miles).toLocaleString() : '–';
@@ -195,10 +203,11 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
   form.date.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var e = clean({ date: form.date.value, odometer: form.odometer.value, gallons: form.gallons.value,
-      price: form.price.value, station: form.station.value.trim() });
-    if (!valid(e)) { $('msg').textContent = 'Check the numbers and try again.'; return; }
-    entries.push(e); save(); render();
+    var raw = { date: form.date.value, odometer: form.odometer.value, gallons: form.gallons.value,
+      price: form.price.value, station: form.station.value.trim() };
+    if (!valid(raw)) { $('msg').textContent = 'Check the numbers and try again.'; return; }
+    var e = clean(raw);
+    if (!commit(function (list) { return list.concat([e]); }, 'Could not save.')) return;
     form.odometer.value = form.gallons.value = ''; form.odometer.focus();
     $('msg').textContent = 'Fill-up added.';
   });
@@ -206,7 +215,7 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
   $('log').addEventListener('click', function (ev) {
     var id = ev.target.getAttribute('data-del');
     if (!id || !confirm('Delete this fill-up?')) return;
-    entries = entries.filter(function (e) { return e.id !== id; }); save(); render();
+    if (commit(function (list) { return list.filter(function (e) { return e.id !== id; }); }, 'Could not delete.')) $('msg').textContent = 'Fill-up deleted.';
   });
 
   $('export').addEventListener('click', function () {
@@ -222,11 +231,13 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
     f.text().then(function (txt) {
       var d = JSON.parse(txt), list = Array.isArray(d) ? d : d && d.entries;
       if (!Array.isArray(list)) throw new Error('no entries');
-      var incoming = list.map(clean).filter(valid);
-      var have = {}; entries.forEach(function (e) { have[e.id] = 1; });
-      var added = incoming.filter(function (e) { return !have[e.id]; });
-      entries = entries.concat(added); save(); render();
-      $('msg').textContent = 'Loaded ' + added.length + ' fill-up' + (added.length === 1 ? '' : 's') + ' (' + (incoming.length - added.length) + ' already here).';
+      var incoming = list.filter(valid).map(clean), added = [];
+      var ok = commit(function (cur) {
+        var have = {}; cur.forEach(function (e) { have[e.id] = 1; });
+        added = incoming.filter(function (e) { return !have[e.id]; });
+        return cur.concat(added);
+      }, 'Could not load the file.');
+      if (ok) $('msg').textContent = 'Loaded ' + added.length + ' fill-up' + (added.length === 1 ? '' : 's') + ' (' + (incoming.length - added.length) + ' already here).';
     }).catch(function () { $('msg').textContent = 'That file is not a fuel tracker data.json.'; });
   });
 
