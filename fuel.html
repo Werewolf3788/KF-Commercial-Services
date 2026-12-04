@@ -219,7 +219,7 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
   });
 
   $('export').addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify({ app: 'kf-fuel-tracker', version: 1, entries: load().length ? load() : entries }, null, 2)], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'kf-fuel-tracker', version: 1, entries: entries }, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'data.json'; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
@@ -241,6 +241,8 @@ footer { padding: 24px 0 36px; border-top: 1px solid var(--line); margin-top: 20
     }).catch(function () { $('msg').textContent = 'That file is not a fuel tracker data.json.'; });
   });
 
+  // Keep this tab in step when another tab changes the log, so the screen and downloads stay current.
+  window.addEventListener('storage', function (ev) { if (ev.key === KEY) { entries = load(); render(); } });
   render();
 })();
 </script>
