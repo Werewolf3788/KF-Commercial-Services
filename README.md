@@ -8,6 +8,7 @@ Window washing, websites and HTML overlays, computer help, and original music.
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole site: one self-contained page (HTML, CSS and a little JavaScript) |
+| `fuel.html` | Fuel tracker: log fill-ups, see MPG, cost per mile and monthly spend. Saves in the browser, with data.json download and load |
 | `logo.jpg` | Logo used in the page header |
 | `logo-full.png` | Full-size logo (black background, blue K, orange F) |
 | `favicon.ico`, `favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png` | Browser tab and phone home-screen icons |
